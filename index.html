@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bybit Funding Watchlist</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#14171d; --panel2:#1a1e26; --line:#262b35;
+    --txt:#e6e9ef; --muted:#8b93a3; --accent:#3b82f6;
+    --green:#22c55e; --amber:#f5a524; --orange:#f97316; --red:#ef4444; --deepred:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
+  h1{font-size:20px;margin:0 0 2px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .pill{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 11px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+  .pill b{color:var(--txt)}
+  input,button{font:inherit}
+  .search{position:relative;flex:1;min-width:260px}
+  .search input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;outline:none}
+  .search input:focus{border-color:var(--accent)}
+  .results{position:absolute;top:46px;left:0;right:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;max-height:360px;overflow:auto;z-index:30;display:none;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+  .results.show{display:block}
+  .ritem{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+  .ritem:last-child{border-bottom:none}
+  .ritem:hover{background:#1f2530}
+  .ritem .rsym{font-weight:700;min-width:130px;font-size:13.5px}
+  .ritem .rmeta{font-size:12px;display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end}
+  .star{cursor:pointer;font-size:18px;line-height:1;color:#5b6270;user-select:none;width:22px;text-align:center;flex:none}
+  .star.on{color:var(--amber)}
+  .star:hover{color:var(--amber);transform:scale(1.15)}
+  .star.on.rm:hover{color:var(--red)}
+  .rnote{padding:13px;color:var(--muted);font-size:12.5px}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:10px;padding:9px 13px;transition:.15s}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .toggle{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px;user-select:none}
+  table{width:100%;border-collapse:collapse;margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:11px 12px;text-align:right;white-space:nowrap}
+  th{background:var(--panel2);color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  td{border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#171b22}
+  .sym{font-weight:700;font-size:14.5px}
+  .x{color:var(--muted);cursor:pointer;padding:2px 7px;border-radius:6px;border:1px solid transparent}
+  .x:hover{color:var(--red);border-color:var(--line)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.2px}
+  .b-green{background:rgba(34,197,94,.13);color:var(--green)}
+  .b-amber{background:rgba(245,165,36,.15);color:var(--amber)}
+  .b-orange{background:rgba(249,115,22,.15);color:var(--orange)}
+  .b-red{background:rgba(239,68,68,.16);color:var(--red)}
+  .b-deepred{background:rgba(185,28,28,.25);color:#ff6b6b}
+  .pos{color:var(--red)}   /* longs pay -> costs longs */
+  .neg{color:var(--green)} /* shorts pay -> pays longs */
+  .muted{color:var(--muted)}
+  .row-extreme{background:rgba(185,28,28,.10)!important}
+  .row-high{background:rgba(249,115,22,.07)!important}
+  .legend{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.7}
+  .legend b{color:var(--txt)}
+  .thr{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+  .thr input{width:58px;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 8px;text-align:right}
+  .err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.4);color:#ffb4b4;padding:11px 13px;border-radius:10px;margin-top:10px;font-size:13px;display:none}
+  .empty{padding:26px;text-align:center;color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .live{background:var(--green);box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 6px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  a{color:var(--accent);text-decoration:none}
+  /* ---- mobile card layout ---- */
+  .cards{display:none;margin-top:6px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:10px}
+  .card-extreme{border-color:rgba(185,28,28,.55);background:rgba(185,28,28,.10)}
+  .card-high{border-color:rgba(249,115,22,.45);background:rgba(249,115,22,.07)}
+  .card-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+  .csym{font-weight:800;font-size:17px;flex:1}
+  .card-top .star{font-size:23px;width:auto}
+  .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  .ci label{display:block;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+  .ci>div{font-size:14.5px;font-variant-numeric:tabular-nums}
+  .cnote{color:var(--muted);font-size:12.5px}
+  @media(max-width:640px){
+    .wrap{padding:16px 12px 50px}
+    h1{font-size:18px}
+    .sub{font-size:12px}
+    table{display:none}
+    .cards{display:block}
+    .search{min-width:0;flex-basis:100%}
+    .bar{gap:8px;margin-bottom:10px}
+    .results{top:44px;max-height:60vh}
+    .pill{font-size:11.5px;padding:6px 9px}
+    button{padding:8px 11px}
+    .legend{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bybit Funding Watchlist</h1>
+  <div class="sub">Live funding rate &amp; funding interval for the coins you track — flags short intervals and high rates before they cost you. Data: Bybit V5 public API (USDT/USDC perpetuals).</div>
+
+  <div class="bar">
+    <div class="search">
+      <input id="searchInput" placeholder="🔍  Search any coin and tap ★ to favorite — e.g. BTC, PEPE, KORU" autocomplete="off">
+      <div id="results" class="results"></div>
+    </div>
+    <div class="pill"><span class="dot live"></span> Updated <b id="updated">—</b></div>
+    <button id="refreshBtn">Refresh</button>
+    <label class="toggle"><input type="checkbox" id="autoChk" checked> Auto-refresh 60s</label>
+  </div>
+
+  <div class="bar">
+    <div class="thr">Elevated rate ≥ <input id="thElev" type="number" step="0.01" value="0.05"> %</div>
+    <div class="thr">High rate ≥ <input id="thHigh" type="number" step="0.01" value="0.10"> %</div>
+    <div class="pill" id="summary">—</div>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th data-k="symbol">Coin</th>
+        <th data-k="price">Price</th>
+        <th data-k="rate">Funding rate / interval</th>
+        <th data-k="interval">Interval</th>
+        <th data-k="perday">Pays/day</th>
+        <th data-k="annual">Annualized</th>
+        <th data-k="risk">Risk</th>
+        <th data-k="next">Next funding</th>
+        <th>★</th>
+      </tr>
+    </thead>
+    <tbody id="body"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+  </table>
+  <div id="cards" class="cards"></div>
+
+  <div class="legend">
+    <b>How to read this:</b> <b>Funding rate</b> is charged every interval, not per day. A coin at 0.10% on a <b>1h</b> interval costs ~24× more than the same rate on the standard <b>8h</b> interval — that's the trap. The <b>Annualized</b> column = rate × pays-per-day × 365, so it fuses both signals into one comparable number. <span class="pos">Red rate</span> = longs pay shorts (costs you if long). <span class="neg">Green rate</span> = shorts pay longs (costs you if short).<br>
+    <b>Risk</b> bands (by annualized magnitude): <span class="badge b-green">Low &lt;15%</span> <span class="badge b-amber">Watch 15–40%</span> <span class="badge b-orange">High 40–100%</span> <span class="badge b-deepred">Extreme ≥100%</span>. Interval badge turns <span class="badge b-amber">amber ≤4h</span> / <span class="badge b-red">red ≤2h</span>.<br>
+    <b>Favorites:</b> search any coin above and tap <span style="color:var(--amber)">★</span> to add it; tap the <span style="color:var(--amber)">★</span> in the table to remove. Your list is saved in this browser, sorted by risk (worst first) — just refresh to update.
+  </div>
+</div>
+
+<script>
+const API = "https://api.bybit.com";
+const LS_LIST = "bybit_fund_watch_v1";
+const LS_THR  = "bybit_fund_thr_v1";
+const DEFAULT = ["BTCUSDT","ETHUSDT","SOLUSDT"];
+
+let watch = load(LS_LIST, DEFAULT);
+let thr   = load(LS_THR, {elev:0.05, high:0.10});
+let data  = {};          // symbol -> {price, rate, interval(min), next}
+let sortKey = "risk", sortDir = -1;
+let timer = null;
+
+const $ = s => document.querySelector(s);
+function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch(e){return d;}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+
+function normSym(s){
+  s = (s||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!s) return "";
+  if(/(USDT|USDC|PERP)$/.test(s)) return s;
+  return s + "USDT";
+}
+
+// ---- math ----
+function paysPerDay(intervalMin){ return intervalMin ? 1440/intervalMin : 0; }
+function annualPct(rate, intervalMin){ return rate * paysPerDay(intervalMin) * 365 * 100; }
+function riskBand(annAbs){
+  if(annAbs>=100) return {t:"Extreme",c:"b-deepred",r:4};
+  if(annAbs>=40)  return {t:"High",   c:"b-orange", r:3};
+  if(annAbs>=15)  return {t:"Watch",  c:"b-amber",  r:2};
+  return {t:"Low", c:"b-green", r:1};
+}
+function intervalBadge(min){
+  const h = min/60;
+  const lbl = (h===Math.round(h)? h : (min/60).toFixed(1)) + "h";
+  if(min<=120) return `<span class="badge b-red">${lbl}</span>`;
+  if(min<480)  return `<span class="badge b-amber">${lbl}</span>`;
+  return `<span class="badge b-green">${lbl}</span>`;
+}
+function ratePct(rate){ return rate*100; }
+function rateClass(rate, intervalMin){
+  const a=Math.abs(rate*100);
+  let cls = rate>=0 ? "pos" : "neg";
+  return cls;
+}
+function fmtCountdown(ms){
+  if(ms==null) return "—";
+  let s=Math.max(0,Math.floor(ms/1000));
+  const h=Math.floor(s/3600); s%=3600; const m=Math.floor(s/60); s%=60;
+  return (h>0?h+"h ":"") + String(m).padStart(2,"0")+"m "+String(s).padStart(2,"0")+"s";
+}
+function fmtPrice(p){
+  if(p==null||isNaN(p)) return "—";
+  if(p>=100) return p.toLocaleString(undefined,{maximumFractionDigits:2});
+  if(p>=1)   return p.toFixed(3);
+  return p.toPrecision(4);
+}
+
+// ---- fetch ----
+async function getJSON(url){
+  const r = await fetch(url,{cache:"no-store"});
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  const j = await r.json();
+  if(j.retCode!==0) throw new Error(j.retMsg||("retCode "+j.retCode));
+  return j.result;
+}
+async function fetchIntervals(){
+  const map={};
+  for(const cat of ["linear"]){
+    let cursor="";
+    do{
+      const res = await getJSON(`${API}/v5/market/instruments-info?category=${cat}&limit=1000`+(cursor?`&cursor=${encodeURIComponent(cursor)}`:""));
+      (res.list||[]).forEach(it=>{ if(it.fundingInterval) map[it.symbol]=Number(it.fundingInterval); });
+      cursor = res.nextPageCursor||"";
+    }while(cursor);
+  }
+  return map;
+}
+async function fetchTickers(){
+  const m={};
+  const res = await getJSON(`${API}/v5/market/tickers?category=linear`);
+  (res.list||[]).forEach(t=>{
+    m[t.symbol]={ price:Number(t.lastPrice), rate:Number(t.fundingRate), next:t.nextFundingTime?Number(t.nextFundingTime):null };
+  });
+  return m;
+}
+
+async function refresh(){
+  $("#err").style.display="none";
+  try{
+    const [tk, iv] = await Promise.all([fetchTickers(), fetchIntervals()]);
+    const merged={};
+    for(const s in tk){ merged[s]={...tk[s], interval: iv[s]??null}; }
+    data = merged;
+    $("#updated").textContent = new Date().toLocaleTimeString();
+    render();
+  }catch(e){
+    $("#err").style.display="block";
+    $("#err").innerHTML = "Couldn't load Bybit data: <b>"+e.message+"</b>. If this persists, open this file in Chrome (it calls Bybit's public API directly from your browser), check your connection, or disable an ad/script blocker for api.bybit.com.";
+  }
+}
+
+// ---- render ----
+function render(){
+  const rows = watch.map(sym=>{
+    const d = data[sym];
+    if(!d || d.rate==null || isNaN(d.rate)){
+      return {sym, found:false};
+    }
+    const ann = annualPct(d.rate, d.interval||480);
+    return {
+      sym, found:true,
+      price:d.price, rate:d.rate, interval:d.interval||null,
+      perday: d.interval? paysPerDay(d.interval):null,
+      annual: ann, annAbs:Math.abs(ann), next:d.next
+    };
+  });
+
+  rows.sort((a,b)=>{
+    if(!a.found) return 1; if(!b.found) return -1;
+    let va,vb;
+    switch(sortKey){
+      case "symbol": va=a.sym; vb=b.sym; return sortDir*va.localeCompare(vb);
+      case "price": va=a.price; vb=b.price; break;
+      case "rate": va=Math.abs(a.rate); vb=Math.abs(b.rate); break;
+      case "interval": va=a.interval||1e9; vb=b.interval||1e9; break;
+      case "perday": va=a.perday||0; vb=b.perday||0; break;
+      case "next": va=a.next||0; vb=b.next||0; break;
+      default: va=a.annAbs; vb=b.annAbs;
+    }
+    return sortDir*((va>vb)-(va<vb));
+  });
+
+  const body=$("#body");
+  if(rows.length===0){
+    body.innerHTML=`<tr><td colspan="9" class="empty">No favorites yet — search above and tap ★ to add a coin.</td></tr>`;
+    $("#cards").innerHTML=`<div class="empty">No favorites yet — search above and tap ★ to add a coin.</div>`;
+    updateSummary([]); return;
+  }
+
+  body.innerHTML = rows.map(r=>{
+    if(!r.found){
+      return `<tr><td class="sym">${r.sym}</td><td colspan="7" class="muted">Not found on Bybit perpetuals — check the symbol</td><td><span class="star on rm" data-rm="${r.sym}" title="Remove from favorites">★</span></td></tr>`;
+    }
+    const band=riskBand(r.annAbs);
+    const rowCls = band.r===4?"row-extreme":(band.r===3?"row-high":"");
+    const rc=rateClass(r.rate);
+    const sign=r.rate>=0?"+":"";
+    const aPct=Math.abs(ratePct(r.rate));
+    const rateTxt=`${sign}${ratePct(r.rate).toFixed(4)}%`;
+    const arrow=r.rate>=0?"▲ longs pay":"▼ shorts pay";
+    let rateHtml;
+    if(aPct>=thr.high)      rateHtml=`<span class="badge b-red">${rateTxt}</span>`;
+    else if(aPct>=thr.elev) rateHtml=`<span class="badge b-amber">${rateTxt}</span>`;
+    else                    rateHtml=`<span class="${rc}">${rateTxt}</span>`;
+    rateHtml+=` <span class="muted" style="font-size:10.5px">${arrow}</span>`;
+    return `<tr class="${rowCls}">
+      <td class="sym">${r.sym}</td>
+      <td>${fmtPrice(r.price)}</td>
+      <td>${rateHtml}</td>
+      <td>${r.interval?intervalBadge(r.interval):'<span class="muted">—</span>'}</td>
+      <td>${r.perday?r.perday.toFixed(0):'—'}</td>
+      <td class="${rc}">${sign}${r.annual.toFixed(1)}%</td>
+      <td><span class="badge ${band.c}">${band.t}</span></td>
+      <td data-next="${r.next||''}">${fmtCountdown(r.next?r.next-Date.now():null)}</td>
+      <td><span class="star on rm" data-rm="${r.sym}" title="Remove from favorites">★</span></td>
+    </tr>`;
+  }).join("");
+
+  // ---- mobile cards (same data) ----
+  $("#cards").innerHTML = rows.map(r=>{
+    if(!r.found){
+      return `<div class="card"><div class="card-top"><span class="csym">${r.sym}</span><span class="star on rm" data-rm="${r.sym}" title="Remove from favorites">★</span></div><div class="cnote">Not found on Bybit perpetuals — check the symbol</div></div>`;
+    }
+    const band=riskBand(r.annAbs);
+    const cardCls=band.r===4?"card-extreme":(band.r===3?"card-high":"");
+    const rc=rateClass(r.rate);
+    const sign=r.rate>=0?"+":"";
+    const aPct=Math.abs(ratePct(r.rate));
+    const rateTxt=`${sign}${ratePct(r.rate).toFixed(4)}%`;
+    let rateInner;
+    if(aPct>=thr.high)      rateInner=`<span class="badge b-red">${rateTxt}</span>`;
+    else if(aPct>=thr.elev) rateInner=`<span class="badge b-amber">${rateTxt}</span>`;
+    else                    rateInner=`<span class="${rc}">${rateTxt}</span>`;
+    const arrow=r.rate>=0?"▲ longs pay":"▼ shorts pay";
+    return `<div class="card ${cardCls}">
+      <div class="card-top">
+        <span class="csym">${r.sym}</span>
+        <span class="badge ${band.c}">${band.t}</span>
+        <span class="star on rm" data-rm="${r.sym}" title="Remove from favorites">★</span>
+      </div>
+      <div class="cgrid">
+        <div class="ci"><label>Funding rate / interval</label><div>${rateInner} <span class="muted" style="font-size:10px">${arrow}</span></div></div>
+        <div class="ci"><label>Interval</label><div>${r.interval?intervalBadge(r.interval):'<span class="muted">—</span>'}</div></div>
+        <div class="ci"><label>Annualized</label><div class="${rc}">${sign}${r.annual.toFixed(1)}%</div></div>
+        <div class="ci"><label>Pays / day</label><div>${r.perday?r.perday.toFixed(0):'—'}</div></div>
+        <div class="ci"><label>Price</label><div>${fmtPrice(r.price)}</div></div>
+        <div class="ci"><label>Next funding</label><div data-next="${r.next||''}">${fmtCountdown(r.next?r.next-Date.now():null)}</div></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  document.querySelectorAll("#body [data-rm], #cards [data-rm]").forEach(el=>el.onclick=()=>removeSym(el.dataset.rm));
+  updateSummary(rows.filter(r=>r.found));
+}
+
+function updateSummary(rows){
+  const extreme=rows.filter(r=>riskBand(r.annAbs).r===4).length;
+  const high=rows.filter(r=>riskBand(r.annAbs).r===3).length;
+  const short=rows.filter(r=>r.interval&&r.interval<480).length;
+  $("#summary").innerHTML = `<b>${rows.length}</b> tracked · <b style="color:var(--red)">${extreme}</b> extreme · <b style="color:var(--orange)">${high}</b> high · <b style="color:var(--amber)">${short}</b> short-interval`;
+}
+
+// live countdown tick (no refetch)
+setInterval(()=>{
+  document.querySelectorAll("[data-next]").forEach(td=>{
+    const n=td.getAttribute("data-next"); if(!n) return;
+    td.textContent=fmtCountdown(Number(n)-Date.now());
+  });
+},1000);
+
+// ---- favorites ----
+function toggleFav(s){
+  if(watch.includes(s)) watch=watch.filter(x=>x!==s);
+  else watch.push(s);
+  save(LS_LIST,watch);
+  render(); renderResults();
+}
+function removeSym(s){ watch=watch.filter(x=>x!==s); save(LS_LIST,watch); render(); renderResults(); }
+
+// ---- search / browse all coins ----
+function renderResults(){
+  const box=$("#results");
+  const q=$("#searchInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!q){ box.classList.remove("show"); box.innerHTML=""; return; }
+  const syms=Object.keys(data);
+  if(syms.length===0){ box.innerHTML='<div class="rnote">Loading market data… try again in a sec.</div>'; box.classList.add("show"); return; }
+  let matches=syms.filter(s=>s.includes(q));
+  matches.sort((a,b)=>{
+    const aw=a.startsWith(q)?0:1, bw=b.startsWith(q)?0:1;
+    if(aw!==bw) return aw-bw;
+    return a.localeCompare(b);
+  });
+  matches=matches.slice(0,25);
+  if(matches.length===0){ box.innerHTML='<div class="rnote">No coin matches “'+q+'”.</div>'; box.classList.add("show"); return; }
+  box.innerHTML=matches.map(s=>{
+    const d=data[s];
+    const ann=annualPct(d.rate,d.interval||480);
+    const band=riskBand(Math.abs(ann));
+    const on=watch.includes(s);
+    const sign=d.rate>=0?"+":"";
+    const ivl=d.interval?intervalBadge(d.interval):'<span class="muted">—</span>';
+    return `<div class="ritem">
+      <span class="star ${on?'on':''}" data-star="${s}" title="${on?'Remove from favorites':'Add to favorites'}">${on?'★':'☆'}</span>
+      <span class="rsym">${s}</span>
+      <span class="rmeta">
+        <span class="${d.rate>=0?'pos':'neg'}">${sign}${(d.rate*100).toFixed(4)}%</span>
+        ${ivl}
+        <span class="badge ${band.c}">${band.t}</span>
+      </span>
+    </div>`;
+  }).join("");
+  box.classList.add("show");
+  box.querySelectorAll("[data-star]").forEach(el=>el.onclick=()=>toggleFav(el.dataset.star));
+}
+
+$("#searchInput").addEventListener("input",renderResults);
+$("#searchInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){ const first=$("#results [data-star]"); if(first) toggleFav(first.dataset.star); }
+  else if(e.key==="Escape"){ $("#searchInput").value=""; renderResults(); }
+});
+document.addEventListener("click",e=>{ if(!e.target.closest(".search")) $("#results").classList.remove("show"); });
+$("#searchInput").addEventListener("focus",renderResults);
+$("#refreshBtn").onclick=refresh;
+$("#autoChk").addEventListener("change",e=>setAuto(e.target.checked));
+function setAuto(on){ if(timer)clearInterval(timer); timer=null; if(on)timer=setInterval(refresh,60000); }
+
+document.querySelectorAll("th[data-k]").forEach(th=>{
+  th.onclick=()=>{ const k=th.dataset.k; if(sortKey===k)sortDir*=-1; else{sortKey=k;sortDir=(k==="symbol")?1:-1;} render(); };
+});
+
+$("#thElev").value=thr.elev; $("#thHigh").value=thr.high;
+function readThr(){ thr={elev:parseFloat($("#thElev").value)||0.05, high:parseFloat($("#thHigh").value)||0.10}; save(LS_THR,thr); render(); }
+$("#thElev").addEventListener("change",readThr); $("#thHigh").addEventListener("change",readThr);
+
+// ---- init ----
+refresh();
+setAuto(true);
+</script>
+</body>
+</html>
